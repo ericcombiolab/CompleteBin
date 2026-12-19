@@ -166,6 +166,20 @@ def build_parser() -> argparse.ArgumentParser:
              "See scripts/grid_reform_run_20261001/IMPROVEMENT.md. (default: true)",
     )
     execution.add_argument(
+        "--reuse_contig", "--reuse-contig", dest="reuse_contig",
+        type=parse_bool, default=True, metavar="BOOL",
+        help="Whether one contig may be placed in more than one output bin. Accepts "
+             "true/false; applies to the ensemble scheme only.\n"
+             "  true (DEFAULT): after the Galah consensus only redundant low-completeness "
+             "(<90%%) bins are removed, so a contig can stay in several bins, including "
+             "near-identical high-quality copies of one genome.\n"
+             "  false: contig-level deduplication -- the best SCG-scored bin keeps its "
+             "contigs and they are removed from every other bin, so each contig ends up "
+             "in at most one bin.\n"
+             "Cached clustering results in the temporary directory are tied to this "
+             "setting; change it only with a fresh --temp-dir. (default: true)",
+    )
+    execution.add_argument(
         "--pretrain-model-weight", dest="pretrain_model_weight_path", default=None,
         metavar="PTH",
         help="Path to the pretrained checkpoint to use. Defaults to "
@@ -240,6 +254,8 @@ def print_dry_run(args: argparse.Namespace) -> None:
     print(f"  leiden_seed: {args.leiden_seed}")
     print(f"  ensemble_clustering: {args.ensemble_clustering}"
           f"{'' if args.ensemble_clustering else '  (improved H1 scheme, see IMPROVEMENT.md)'}")
+    print(f"  reuse_contig: {args.reuse_contig}"
+          f"{'' if args.ensemble_clustering else '  (ignored: used by the ensemble scheme only)'}")
 
 
 # Runtime packages that CompleteBin imports but does not declare on PyPI.
@@ -357,6 +373,9 @@ def main() -> None:
         # CLI 默认 True = 走原始 ensemble 方案（round-1 → round-2 → Galah → 去重 → round-3）。
         # `binning_with_all_steps` 的函数默认值也是 True，两边一致。
         ensemble_clustering=args.ensemble_clustering,
+        # CLI 默认 True = 与 1.2.3.6 一致，允许同一条 contig 出现在多个 bin；
+        # False 时 Galah 合并后做 contig 级去重（每条 contig 最多属于一个 bin）。
+        reuse_contig=args.reuse_contig,
     )
 
 

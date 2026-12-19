@@ -5,6 +5,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 import ast
+import json
 import math
 import multiprocessing as mp
 import os
@@ -87,6 +88,37 @@ def _write_time_tsv(temp_file_folder_path: str, entries: dict) -> None:
     with open(path, "w") as wh:
         for label, value in times.items():
             wh.write(f"{label}\t{value}\n")
+
+
+_CLUSTERING_SETTINGS = "clustering_settings.json"
+
+
+def _record_clustering_settings(bins_folder: str, reuse_contig: bool) -> None:
+    """Record the settings a cached round-1/round-2 clustering result was made with."""
+    with open(os.path.join(bins_folder, _CLUSTERING_SETTINGS), "w") as fh:
+        json.dump({"reuse_contig": bool(reuse_contig)}, fh)
+
+
+def _check_cached_clustering_settings(bins_folder: str, reuse_contig: bool) -> None:
+    """Refuse to reuse a cached clustering result made with a different ``reuse_contig``.
+
+    Results cached by older versions carry no settings file and cannot be
+    checked, so they are reused as before, with a warning.
+    """
+    path = os.path.join(bins_folder, _CLUSTERING_SETTINGS)
+    if not os.path.exists(path):
+        logger.warning(
+            f"--> {bins_folder} has no recorded settings (made by an older version); "
+            f"reusing it as is. Use a fresh temporary directory if it was made with a "
+            f"different reuse_contig setting.")
+        return
+    with open(path) as fh:
+        cached = json.load(fh).get("reuse_contig")
+    if cached is not None and bool(cached) != bool(reuse_contig):
+        raise ValueError(
+            f"{bins_folder} was clustered with reuse_contig={cached}, but this run asks for "
+            f"reuse_contig={reuse_contig}. Use a fresh temporary directory, or delete "
+            f"first_clustering_bins and second_clustering_bins from it, to recluster.")
 
 
 def writeMetaInfo(wh, outName, comp, cont, state):
@@ -641,6 +673,7 @@ def binning_with_all_steps(
     low_gap_extra_batches=3,
     reexec_for_hash_seed=True,
     ensemble_clustering=True,
+    reuse_contig=True,
 ):
     """Run the complete, resumable CompleteBin binning workflow.
 
@@ -702,6 +735,12 @@ def binning_with_all_steps(
             directories after their corresponding outputs are finalised.
         auto_disable_pretrain (bool): Automatically skip pretrained weights when
             the input statistics indicate that pretraining is unsuitable.
+        reuse_contig (bool): Ensemble scheme only. ``True`` (default) lets a
+            contig stay in several Galah consensus bins; afterwards only
+            redundant low-completeness bins are removed. ``False`` runs
+            contig-level deduplication, so every contig ends up in at most one
+            bin. Cached round-1/round-2 results record the setting they were
+            made with, and reusing them with the other setting raises an error.
     """
     seed = 2048
     cov_time_s = time.time()
@@ -1043,6 +1082,9 @@ def binning_with_all_steps(
     if not ensemble_clustering:
         logger.info("--> ensemble_clustering=False: 使用 IMPROVEMENT.md 的 H1 方案"
                     "（先选划分 → 粗筛+精筛 → k-means 重聚）。")
+        if not reuse_contig:
+            logger.info("--> reuse_contig only applies to the ensemble scheme; "
+                        "it is ignored with ensemble_clustering=False.")
         run_improved_clustering(
             temp_file_folder_path=temp_file_folder_path,
             clustering_folder_name="first_clustering_temp",
@@ -1084,6 +1126,11 @@ def binning_with_all_steps(
         "enabled" if prefer_longer_representative else "disabled",
         len(sorted_bam_file_list), num_contigs_ge_768, PLANT_MAX_CONTIGS_GE_768,
     )
+    logger.info(
+        "--> Contig reuse across bins: %s.",
+        "enabled (a contig may stay in several Galah consensus bins)" if reuse_contig
+        else "disabled (contig-level deduplication: every contig in at most one bin)",
+    )
 
     # first clustering
     first_clustering_bins = os.path.join(temp_file_folder_path, "first_clustering_bins")
@@ -1106,7 +1153,11 @@ def binning_with_all_steps(
             coverage_profile_path=coverage_profile_path,
             leiden_seed=leiden_seed,
             prefer_longer=prefer_longer_representative,
+            reuse_contig=reuse_contig,
         )
+        _record_clustering_settings(first_clustering_bins, reuse_contig)
+    else:
+        _check_cached_clustering_settings(first_clustering_bins, reuse_contig)
     if remove_temp_files and os.path.exists(os.path.join(temp_file_folder_path, "first_clustering_temp")):
         rmtree(os.path.join(temp_file_folder_path, "first_clustering_temp"))
     # selected contigs for next clustering
@@ -1135,7 +1186,11 @@ def binning_with_all_steps(
             coverage_profile_path=coverage_profile_path,
             leiden_seed=leiden_seed,
             prefer_longer=prefer_longer_representative,
+            reuse_contig=reuse_contig,
         )
+        _record_clustering_settings(second_clustering_bins, reuse_contig)
+    else:
+        _check_cached_clustering_settings(second_clustering_bins, reuse_contig)
     if remove_temp_files and os.path.exists(os.path.join(temp_file_folder_path, "second_clustering_temp")):
         rmtree(os.path.join(temp_file_folder_path, "second_clustering_temp"))
     # third clustering with K-Mearns

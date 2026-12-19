@@ -266,6 +266,7 @@ interchangeable.
 | `--leiden-mode` | `fast` | `fast` uses adaptive early stopping; `accurate` converges fully. |
 | `--leiden-seed` | `42` | Random seed for the Leiden optimiser. Independent of the training seed, which is fixed at 2048. |
 | `--ensemble-clustering` | `true` | `true` (default) runs the original chain: round-1 grid, round-2 SCG re-clustering, Galah consensus, contig deduplication, round-3 k-means. `false` switches to the improved single-partition scheme (one partition chosen from the round-1 grid, coarse + fine filtering, k-means on the discarded contigs). |
+| `--reuse-contig` | `true` | Ensemble scheme only. `true` (default) lets one contig stay in several output bins: after Galah only redundant low-completeness (<90%) bins are removed, so near-identical copies of a high-quality genome can remain. `false` runs contig-level deduplication, so every contig is in at most one bin. Change it only with a fresh `--temp-dir`, because cached clustering results are tied to the setting. |
 | `--step-num` | all stages | Run only stage `1`, `2`, or `3`. |
 | `--auto-disable-pretrain` | `true` | Skip the pretrained encoder automatically when input statistics suggest it would hurt. |
 | `--pretrain-model-weight` | `<db>/CheckPoint/pretrain_weight_ep127.pth` | Override the pretrained checkpoint. |
