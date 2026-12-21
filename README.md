@@ -373,7 +373,7 @@ The docstring covers the full parameter set, including the split-workflow
   (`CompleteBin-DB-v1.2.3.6`).
 
 ---
-
+## Citation
 
 > Zou B, Zhang Z, Wang X, Tao R, Gu N, Kristiansen K, Li S, Han M, Zhang L.
 > CompleteBin: A transformer-based framework unlocks microbial dark matter
