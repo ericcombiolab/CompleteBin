@@ -10,7 +10,7 @@ microbial dark matter through improved short contig binning*
 ([bioRxiv, doi:10.1101/2025.04.20.649691](https://doi.org/10.1101/2025.04.20.649691)).
 
 
-- **Version:** 1.2.3.7
+- **Version:** 1.2.3.8
 - **Python:** 3.9 or newer
 - **Platform:** Linux
 - **License:** MIT
@@ -27,21 +27,21 @@ CompleteBin is published on **anaconda.org as `csbhzou/completebin`**, so a sing
 ```bash
 conda create -n completebin \
   -c csbhzou -c conda-forge -c bioconda \
-  "completebin=1.2.3.7=py_1"
+  "completebin=1.2.3.8=py_0"
 
 conda activate completebin      # required: the launcher resolves "python" from PATH
-completebin --version           # CompleteBin v1.2.3.7
+completebin --version           # CompleteBin v1.2.3.8
 ```
 
 To add it to an environment you already use, replace the first command with:
 
 ```bash
-conda install -c csbhzou -c conda-forge -c bioconda "completebin=1.2.3.7=py_1"
+conda install -c csbhzou -c conda-forge -c bioconda "completebin=1.2.3.8=py_0"
 ```
 
-`"completebin=1.2.3.7=py_1"` pins both the version and the build, which is what
-makes the install reproducible. Drop the `=py_1` suffix to let conda take the
-newest build of 1.2.3.7 instead.
+`"completebin=1.2.3.8=py_0"` pins both the version and the build, which is what
+makes the install reproducible. Drop the `=py_0` suffix to let conda take the
+newest build of 1.2.3.8 instead.
 
 The package requires `python >=3.9,<3.10` (a range, not an exact python pin), so
 the three channels above are enough: the `defaults` channel is not needed.
@@ -400,7 +400,7 @@ The docstring covers the full parameter set, including the split-workflow
 
 ---
 
-## What's new in 1.2.3.8.dev0 (develop, unreleased)
+## What's new in 1.2.3.8
 
 Changes relative to 1.2.3.7 (public commit d53eaf0). Binning results are
 unchanged: the clustering and deduplication code is the same as in 1.2.3.7.
@@ -437,7 +437,6 @@ Bin reassembly is new and off by default.
   `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
   and `binning_with_all_steps`. This matters only when these functions are
   called directly.
-- **Version.** `completebin --version` prints `CompleteBin v1.2.3.8.dev0`.
 
 ---
 

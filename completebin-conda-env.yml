@@ -1,4 +1,4 @@
-# Reference environment for CompleteBin 1.2.3.7.
+# Reference environment for CompleteBin 1.2.3.8.
 #
 # Every entry is pinned with "==", not "=" or ">=". The scientific stack here is
 # a coupled set: a ranged requirement lets the solver pick a newer numpy / scipy
