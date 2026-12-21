@@ -166,18 +166,37 @@ def build_parser() -> argparse.ArgumentParser:
              "See scripts/grid_reform_run_20261001/IMPROVEMENT.md. (default: true)",
     )
     execution.add_argument(
-        "--reuse_contig", "--reuse-contig", dest="reuse_contig",
-        type=parse_bool, default=True, metavar="BOOL",
+        "--reuse", "--reuse-contig", "--reuse_contig", dest="reuse_contig",
+        type=parse_bool, default=False, metavar="BOOL",
         help="Whether one contig may be placed in more than one output bin. Accepts "
-             "true/false; applies to the ensemble scheme only.\n"
-             "  true (DEFAULT): after the Galah consensus only redundant low-completeness "
-             "(<90%%) bins are removed, so a contig can stay in several bins, including "
-             "near-identical high-quality copies of one genome.\n"
-             "  false: contig-level deduplication -- the best SCG-scored bin keeps its "
-             "contigs and they are removed from every other bin, so each contig ends up "
-             "in at most one bin.\n"
+             "true/false; applies to the ensemble scheme only. --reuse-contig is an "
+             "alias.\n"
+             "  false (DEFAULT): contig-level deduplication -- the best SCG-scored bin keeps "
+             "its contigs and they are removed from every other bin, so each contig ends "
+             "up in at most one bin. When copies tie on the SCG score, the smaller bin "
+             "keeps the shared contigs.\n"
+             "  true: the CompleteBin 1.2.3.6 behaviour. After the Galah consensus only "
+             "redundant low-completeness (<90%%) bins are removed, so a contig can stay in "
+             "several bins, including near-identical high-quality copies of one genome.\n"
              "Cached clustering results in the temporary directory are tied to this "
-             "setting; change it only with a fresh --temp-dir. (default: true)",
+             "setting; change it only with a fresh --temp-dir. (default: false)",
+    )
+    execution.add_argument(
+        "--multik-tokens", "--multik_tokens", dest="multik_tokens", type=int,
+        choices=(9, 10, 14), default=10,
+        help="Token layout for the contrastive model.\n"
+             "  9: the original 9-token layout of the released code.\n"
+             "  10 (DEFAULT): 3 whole-contig tokens (k=4/3/5) + 6 segment tokens "
+             "(each of the 3 segments carries its own k=4 and k=3 composition) + a "
+             "taxon token.\n"
+             "  14: additionally 3 segment k=5 tokens and 1 pure-coverage token.",
+    )
+    execution.add_argument(
+        "--cpu-dataloader-workers", dest="cpu_dataloader_workers", type=non_negative_integer,
+        default=16, metavar="N",
+        help="DataLoader worker processes for CPU training. 16 (default) loads "
+             "batches with 16 worker processes; 0 keeps the historical behaviour "
+             "of loading batches in the main process.",
     )
     execution.add_argument(
         "--pretrain-model-weight", dest="pretrain_model_weight_path", default=None,
@@ -373,9 +392,11 @@ def main() -> None:
         # CLI 默认 True = 走原始 ensemble 方案（round-1 → round-2 → Galah → 去重 → round-3）。
         # `binning_with_all_steps` 的函数默认值也是 True，两边一致。
         ensemble_clustering=args.ensemble_clustering,
-        # CLI 默认 True = 与 1.2.3.6 一致，允许同一条 contig 出现在多个 bin；
-        # False 时 Galah 合并后做 contig 级去重（每条 contig 最多属于一个 bin）。
+        # CLI 默认 False：Galah 合并后做 contig 级去重（每条 contig 最多属于一个 bin）；
+        # True 与 1.2.3.6 一致，允许同一条 contig 出现在多个 bin。
         reuse_contig=args.reuse_contig,
+        multik_tokens=args.multik_tokens,
+        cpu_dataloader_workers=args.cpu_dataloader_workers,
     )
 
 

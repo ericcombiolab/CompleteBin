@@ -672,8 +672,10 @@ def binning_with_all_steps(
     pretrain_model_weight_path=None,
     low_gap_extra_batches=3,
     reexec_for_hash_seed=True,
+    multik_tokens: int = 10,
+    cpu_dataloader_workers: int = 16,
     ensemble_clustering=True,
-    reuse_contig=True,
+    reuse_contig: bool = False,
 ):
     """Run the complete, resumable CompleteBin binning workflow.
 
@@ -735,12 +737,14 @@ def binning_with_all_steps(
             directories after their corresponding outputs are finalised.
         auto_disable_pretrain (bool): Automatically skip pretrained weights when
             the input statistics indicate that pretraining is unsuitable.
-        reuse_contig (bool): Ensemble scheme only. ``True`` (default) lets a
-            contig stay in several Galah consensus bins; afterwards only
-            redundant low-completeness bins are removed. ``False`` runs
-            contig-level deduplication, so every contig ends up in at most one
-            bin. Cached round-1/round-2 results record the setting they were
-            made with, and reusing them with the other setting raises an error.
+        reuse_contig (bool): Ensemble scheme only. ``False`` (default) runs
+            ``contig_level_dedup``, so every contig ends up in at most one bin;
+            when copies tie on the SCG score, the smaller bin keeps the shared
+            contigs. ``True`` (the 1.2.3.6 behaviour) runs ``post_galah_dedup``,
+            which only removes redundant low-completeness containment
+            duplicates, so contigs may still be shared across bins. Cached
+            round-1/round-2 results record the setting they were made with,
+            and reusing them with the other setting raises an error.
     """
     seed = 2048
     cov_time_s = time.time()
@@ -990,6 +994,8 @@ def binning_with_all_steps(
             layers=layers,
             seed=seed,
             use_pretrained=use_pretrained,
+            multik_tokens=multik_tokens,
+            cpu_dataloader_workers=cpu_dataloader_workers,
         )
 
         logger.info(f"--> Start to train model. The temperature is {temp}.")
@@ -1150,10 +1156,10 @@ def binning_with_all_steps(
             first_clustering_bins,
             leiden_iter_mode,
             clustering_stages=1,
+            reuse_contig=reuse_contig,
             coverage_profile_path=coverage_profile_path,
             leiden_seed=leiden_seed,
             prefer_longer=prefer_longer_representative,
-            reuse_contig=reuse_contig,
         )
         _record_clustering_settings(first_clustering_bins, reuse_contig)
     else:
@@ -1183,10 +1189,10 @@ def binning_with_all_steps(
             second_clustering_bins,
             leiden_iter_mode,
             clustering_stages=2,
+            reuse_contig=reuse_contig,
             coverage_profile_path=coverage_profile_path,
             leiden_seed=leiden_seed,
             prefer_longer=prefer_longer_representative,
-            reuse_contig=reuse_contig,
         )
         _record_clustering_settings(second_clustering_bins, reuse_contig)
     else:
@@ -1224,7 +1230,7 @@ def binning_with_all_steps(
         writeMetaInfo(wh, outName, comp, cont, state)
         copy(ori_path, os.path.join(bin_output_folder_path, outName))
         index += 1
-    for filename in os.listdir(third_clustering_bins):
+    for filename in sorted(os.listdir(third_clustering_bins)):
         comp = "0."
         cont = "0."
         state = "LowQuality"
