@@ -248,6 +248,60 @@ completebin -c assembly.contigs.fasta -b sample.sorted.bam \
 Cached artefacts from a completed stage are reused when the same temporary
 directory is given again.
 
+### Bin reassembly (optional step 4)
+
+Step 4 reassembles each bin from the read pairs that map to it, in the spirit of
+MetaWRAP's `reassemble_bins`, and keeps whichever of the original bin and the two
+reassemblies scores best. It needs `spades.py` and `samtools` on `PATH`
+(`conda install -c conda-forge -c bioconda spades samtools`). CheckM2 is optional but
+recommended for choosing the versions.
+
+```bash
+# after steps 1-3, with the same paths
+completebin -c assembly.contigs.fasta -b sample.sorted.bam \
+  -o results/completebin -temp work/completebin \
+  --step-num 4 --cpu-workers 64 \
+  --checkm2 /path/to/checkm2_env/bin \
+  --checkm2-db /path/to/CheckM2_database/uniref100.KO.1.dmnd
+
+# or as part of a full run
+completebin ... --reassemble true
+```
+
+For every bin with completeness >= 50% and contamination <= 10% in `MetaInfo.tsv`:
+
+1. Read pairs with at least one mate on the bin's contigs are taken from the BAM files
+   (an unmapped mate placed next to its partner counts as on the bin), once with a strict
+   and once with a permissive limit on the pair's summed edit distance (the NM tags of
+   both mates). By default the limits are the median and the 99th percentile of that
+   sum on the bins' read pairs, and at least 1 and 4 (MetaWRAP's limits), so they follow
+   the error rate of the data. Unlike MetaWRAP, which needs both mates on the bin, pairs
+   whose other mate maps to a contig outside the bin are kept: on real metagenomes they
+   let SPAdes extend bins into sequence that was not binned.
+2. Each read set is assembled with `spades.py --careful`, with the original bin as
+   `--untrusted-contigs`. Scaffolds shorter than 1,000 bp are dropped.
+3. The three versions are scored, and the one with the highest completeness − 5 ×
+   contamination is kept (MetaWRAP's rule, compared at two decimals); ties go to the
+   larger N50. With `--reassemble-selector auto` (the default) the scores come from
+   CheckM2 when it is found (`--checkm2`, or `checkm2` on `PATH`) and runs, and from
+   CompleteBin's SCG evaluation otherwise. On CAMI2 marine test data, the versions
+   CheckM2 chose were clearly closer to the best possible choice (judged against the
+   reference genomes) than those chosen by the SCG score.
+
+When CheckM2 chose the versions, its estimates for the reassembled bins are optimistic,
+so judge the effect of reassembly with another measure. CheckM2 usually lives in its own
+conda environment: point `--checkm2` at its executable or `bin` folder, and give
+`--checkm2-db` unless its database location is configured (`CHECKM2DB`).
+
+Results go to `<output>/reassembled_bins/`: every bin under its original name (bins
+that were not reassembled are copied), a `MetaInfo.tsv` with CompleteBin's SCG values,
+and `reassembly_report.tsv` with the read pairs, SCG and CheckM2 completeness and
+contamination, size, N50 and contig count of all three versions, and the score that
+chose them. Step 4 uses paired-end reads only, and needs the `NM` tag in the BAM
+(bowtie2, BWA and minimap2 write it). A BAM that holds mapped reads only loses the
+pairs whose other mate is unmapped, so keep unmapped reads in the BAM if you plan to
+reassemble.
+
 ---
 
 ## Command-line options
@@ -274,7 +328,13 @@ interchangeable.
 | `--reuse`, `--reuse-contig` | `false` | Ensemble scheme only. `false` (default) runs contig-level deduplication (`contig_level_dedup`), so every contig is in at most one bin; when copies tie on the SCG score, the smaller bin keeps the shared contigs. `true` restores the 1.2.3.6 behaviour (`post_galah_dedup`): after Galah only redundant low-completeness (<90%) containment duplicates are removed, so one contig can stay in several output bins, including near-identical copies of a high-quality genome. Change it only with a fresh `--temp-dir`, because cached clustering results are tied to the setting. |
 | `--multik-tokens` | `10` | Token layout of the contrastive model: `9` is the original 9-token layout; `10` (default) uses three whole-contig tokens (k=4/3/5), six segment tokens (k=4 and k=3 per segment) and the taxon token; `14` additionally adds three segment k=5 tokens and one pure-coverage token. |
 | `--cpu-dataloader-workers` | `16` | DataLoader worker processes for CPU training. `0` keeps the previous behaviour of loading batches in the main process. |
-| `--step-num` | all stages | Run only stage `1`, `2`, or `3`. |
+| `--step-num` | all stages | Run only stage `1`, `2`, `3`, or `4` (bin reassembly, see above). |
+| `--reassemble` | `false` | Run step 4 after clustering in a full run. |
+| `--reassemble-min-completeness`, `--reassemble-max-contamination` | `50`, `10` | Bins with at least this completeness and at most this contamination are reassembled. |
+| `--reassemble-strict-mismatches`, `--reassemble-permissive-mismatches` | auto | Limits on a read pair's summed edit distance (NM of both mates) for the strict and permissive read sets. Default: the median and 99th percentile on the bins' read pairs, at least 1 and 4. |
+| `--reassemble-threads`, `--reassemble-memory` | `8`, `24` | Threads and memory limit (GB) per SPAdes run. Runs go in parallel within `--cpu-workers`, and only as many as fit their memory limits in 80% of the available memory. |
+| `--reassemble-selector` | `auto` | Score that chooses among the original and the two reassemblies: `checkm2`, `scg` (CompleteBin's SCG evaluation), or `auto` (CheckM2 when it is found and runs, else SCG). |
+| `--checkm2`, `--checkm2-db` | `checkm2` on `PATH`, CheckM2's setting | CheckM2 executable (or the `bin` folder of its environment) and its database file (`uniref100.KO.1.dmnd`). |
 | `--auto-disable-pretrain` | `true` | Skip the pretrained encoder automatically when input statistics suggest it would hurt. |
 | `--pretrain-model-weight` | `<db>/CheckPoint/pretrain_weight_ep127.pth` | Override the pretrained checkpoint. |
 | `--low-gap-extra-batches` | `3` | Extra mini-batches of short contigs pulled in when the training length threshold is lowered. |
@@ -344,7 +404,18 @@ The docstring covers the full parameter set, including the split-workflow
 
 Changes relative to 1.2.3.7 (public commit d53eaf0). Binning results are
 unchanged: the clustering and deduplication code is the same as in 1.2.3.7.
+Bin reassembly is new and off by default.
 
+- **Optional bin reassembly (step 4).** `--step-num 4`, or `--reassemble true`
+  with a full run, reassembles every bin with completeness >= 50% and
+  contamination <= 10% from the read pairs with a mate on it (a strict and a
+  permissive set, split by the pair's summed edit distance with limits taken
+  from the data) using `spades.py --careful`, and keeps the best of the
+  original and the two reassemblies. Versions are scored with CheckM2 when it is
+  available (`--checkm2`, `--checkm2-db`, `--reassemble-selector`) and with
+  CompleteBin's SCG evaluation otherwise. Needs `spades.py` and `samtools`, now
+  listed as optional in `completebin-conda-env.yml`. See
+  [Bin reassembly](#bin-reassembly-optional-step-4).
 - **The `--reuse` setting is checked before cached clustering results are
   reused.** Round-1 and round-2 clustering results in the temporary directory
   now record the `--reuse` setting they were made with

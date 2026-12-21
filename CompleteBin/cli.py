@@ -59,6 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
             "--step-num 2 --device cuda:0\n"
             "  completebin -c assembly.fasta -b sample.sorted.bam -o bins -temp work "
             "--step-num 3 --device cpu\n\n"
+            "  # Optional: reassemble the good bins (needs spades.py and samtools; uses CheckM2 if found)\n"
+            "  completebin -c assembly.fasta -b sample.sorted.bam -o bins -temp work "
+            "--step-num 4\n\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -137,10 +140,11 @@ def build_parser() -> argparse.ArgumentParser:
         "Default: automatic.",
     )
     execution.add_argument(
-        "--step_num", "--step-num", dest="step_num", type=int, choices=(1, 2, 3),
+        "--step_num", "--step-num", dest="step_num", type=int, choices=(1, 2, 3, 4),
         metavar="STEP",
         help="Run only one resumable stage: 1=data preparation (CPU), 2=training, "
-             "3=clustering (CPU). Omit to run all stages.",
+             "3=clustering (CPU), 4=bin reassembly (CPU; needs the step-3 bins in "
+             "--output). Omit to run stages 1-3, plus 4 when --reassemble is true.",
     )
     execution.add_argument(
         "--auto_disable_pretrain", "--auto-disable-pretrain", dest="auto_disable_pretrain",
@@ -215,6 +219,74 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true",
         help="Validate inputs and print the resolved configuration without running binning.",
     )
+
+    reassembly = parser.add_argument_group(
+        "bin reassembly (step 4)",
+        "Reassemble each good bin from the read pairs with a mate on it (strict and "
+        "permissive limits on the pair's summed edit distance, SPAdes --careful) and keep "
+        "whichever of the original and the two reassemblies has the highest completeness - "
+        "5 x contamination, scored with CheckM2 when it is available and with CompleteBin's "
+        "SCG evaluation otherwise; ties go to the larger N50. Needs spades.py and samtools "
+        "on PATH. Results go to <output>/reassembled_bins.",
+    )
+    reassembly.add_argument(
+        "--reassemble", dest="reassemble", type=parse_bool, default=False, metavar="BOOL",
+        help="Run step 4 after clustering in a full run (or after --step-num 3). "
+             "Accepts true/false. (default: false)",
+    )
+    reassembly.add_argument(
+        "--reassemble_min_completeness", "--reassemble-min-completeness",
+        dest="reassemble_min_completeness", type=float, default=50.0, metavar="PCT",
+        help="Reassemble bins with at least this completeness in MetaInfo.tsv. (default: 50)",
+    )
+    reassembly.add_argument(
+        "--reassemble_max_contamination", "--reassemble-max-contamination",
+        dest="reassemble_max_contamination", type=float, default=10.0, metavar="PCT",
+        help="Reassemble bins with at most this contamination in MetaInfo.tsv. (default: 10)",
+    )
+    reassembly.add_argument(
+        "--reassemble_strict_mismatches", "--reassemble-strict-mismatches",
+        dest="reassemble_strict_mismatches", type=non_negative_integer, default=None,
+        metavar="N",
+        help="Limit on a read pair's summed edit distance (NM of both mates) for the strict "
+             "read set. Default: the median on the bins' read pairs, at least 1 (MetaWRAP's limit).",
+    )
+    reassembly.add_argument(
+        "--reassemble_permissive_mismatches", "--reassemble-permissive-mismatches",
+        dest="reassemble_permissive_mismatches", type=non_negative_integer, default=None,
+        metavar="N",
+        help="Limit on a read pair's summed edit distance for the permissive read set. "
+             "Default: the 99th percentile on the bins' read pairs, at least 4.",
+    )
+    reassembly.add_argument(
+        "--reassemble_threads", "--reassemble-threads", dest="reassemble_threads",
+        type=positive_integer, default=8, metavar="N",
+        help="Threads per SPAdes run; runs go in parallel within --cpu-workers. (default: 8)",
+    )
+    reassembly.add_argument(
+        "--reassemble_memory", "--reassemble-memory", dest="reassemble_memory",
+        type=positive_integer, default=24, metavar="GB",
+        help="Memory limit per SPAdes run in GB. Runs in parallel are capped so that their "
+             "limits fit in 80%% of the available memory. (default: 24)",
+    )
+    reassembly.add_argument(
+        "--reassemble_selector", "--reassemble-selector", dest="reassemble_selector",
+        choices=("auto", "checkm2", "scg"), default="auto", metavar="MODE",
+        help="How to score the original and the two reassemblies: 'checkm2', 'scg' "
+             "(CompleteBin's own evaluation), or 'auto' = CheckM2 when it is found and runs, "
+             "else SCG. CheckM2 picked better versions on CAMI2 test data, but its scores of "
+             "the chosen versions are then optimistic. (default: auto)",
+    )
+    reassembly.add_argument(
+        "--checkm2", dest="checkm2_path", metavar="PATH",
+        help="CheckM2 executable, or the bin folder of its conda environment. "
+             "Default: checkm2 on PATH.",
+    )
+    reassembly.add_argument(
+        "--checkm2_db", "--checkm2-db", dest="checkm2_db", metavar="DMND",
+        help="CheckM2 database file (uniref100.KO.1.dmnd). Default: the location CheckM2 "
+             "was configured with (CHECKM2DB).",
+    )
     return parser
 
 
@@ -275,6 +347,37 @@ def print_dry_run(args: argparse.Namespace) -> None:
           f"{'' if args.ensemble_clustering else '  (improved H1 scheme, see IMPROVEMENT.md)'}")
     print(f"  reuse_contig: {args.reuse_contig}"
           f"{'' if args.ensemble_clustering else '  (ignored: used by the ensemble scheme only)'}")
+    if runs_reassembly(args):
+        auto = "auto"
+        print(f"  reassembly: bins with completeness >= {args.reassemble_min_completeness} and "
+              f"contamination <= {args.reassemble_max_contamination}; summed-NM limits strict="
+              f"{args.reassemble_strict_mismatches if args.reassemble_strict_mismatches is not None else auto}, "
+              f"permissive="
+              f"{args.reassemble_permissive_mismatches if args.reassemble_permissive_mismatches is not None else auto}; "
+              f"SPAdes {args.reassemble_threads} threads / {args.reassemble_memory} GB per run; "
+              f"output {os.path.join(args.output_path, 'reassembled_bins')}")
+        print(f"  reassembly version choice: {describe_selector(args)}")
+    else:
+        print("  reassembly: off")
+
+
+def runs_reassembly(args: argparse.Namespace) -> bool:
+    """Whether this invocation runs step 4."""
+    return args.step_num == 4 or (args.reassemble and args.step_num in (None, 3))
+
+
+def describe_selector(args: argparse.Namespace) -> str:
+    """How step 4 will score the bin versions, given --reassemble-selector and --checkm2."""
+    from CompleteBin.Reassembly.checkm2 import find_checkm2
+
+    if args.reassemble_selector == "scg":
+        return "SCG score (--reassemble-selector scg)"
+    exe = find_checkm2(args.checkm2_path)
+    if exe is None:
+        return "SCG score (CheckM2 not found)"
+    db = args.checkm2_db or "CheckM2's configured database"
+    fallback = ", SCG if it fails" if args.reassemble_selector == "auto" else ""
+    return f"CheckM2 score ({exe}; {db}{fallback})"
 
 
 # Runtime packages that CompleteBin imports but does not declare on PyPI.
@@ -355,22 +458,61 @@ def check_runtime_dependencies() -> None:
     raise SystemExit("\n".join(lines))
 
 
+def run_reassembly(args: argparse.Namespace) -> None:
+    """Run step 4 (bin reassembly) on the bins in --output."""
+    from CompleteBin.Reassembly import reassemble_bins
+
+    reassemble_bins(
+        bin_folder=args.output_path,
+        bam_paths=args.sorted_bams_paths,
+        temp_folder=args.temp_file_path,
+        db_folder_path=args.db_files_path,
+        cpu_workers=args.cpu_workers,
+        min_completeness=args.reassemble_min_completeness,
+        max_contamination=args.reassemble_max_contamination,
+        strict_nm=args.reassemble_strict_mismatches,
+        permissive_nm=args.reassemble_permissive_mismatches,
+        threads_per_assembly=args.reassemble_threads,
+        memory_gb_per_assembly=args.reassemble_memory,
+        selector=args.reassemble_selector,
+        checkm2_path=args.checkm2_path,
+        checkm2_db=args.checkm2_db,
+    )
+
+
 def main() -> None:
     """Parse CLI arguments, validate inputs, and start CompleteBin."""
     parser = build_parser()
     args = parser.parse_args()
     validate_and_prepare_paths(parser, args)
+    if (args.reassemble_strict_mismatches is not None and args.reassemble_permissive_mismatches is not None
+            and args.reassemble_permissive_mismatches < args.reassemble_strict_mismatches):
+        parser.error("--reassemble-permissive-mismatches must be >= --reassemble-strict-mismatches")
+    if args.step_num == 4 and not os.path.exists(os.path.join(args.output_path, "MetaInfo.tsv")):
+        parser.error(f"--step-num 4 reassembles the step-3 bins, but {args.output_path} "
+                     f"has no MetaInfo.tsv; run steps 1-3 first")
+    if args.checkm2_db is not None:
+        args.checkm2_db = existing_file(parser, args.checkm2_db, "CheckM2 database")
+    if runs_reassembly(args) and args.reassemble_selector == "checkm2":
+        from CompleteBin.Reassembly.checkm2 import find_checkm2
+
+        if find_checkm2(args.checkm2_path) is None:
+            parser.error(f"--reassemble-selector checkm2: CheckM2 not found "
+                         f"({args.checkm2_path or 'checkm2 on PATH'}); give it with --checkm2")
     if args.dry_run:
         print_dry_run(args)
         return
 
     check_runtime_dependencies()
+    warnings.filterwarnings("ignore")
+    if args.step_num == 4:
+        run_reassembly(args)
+        return
 
     # Delay importing the full pipeline so --help, --version and --dry-run can
     # run without loading heavy runtime dependencies such as PyTorch.
     from CompleteBin.Binning_steps import binning_with_all_steps
 
-    warnings.filterwarnings("ignore")
     binning_with_all_steps(
         contig_file_path=args.contig_path,
         sorted_bam_file_list=args.sorted_bams_paths,
@@ -398,6 +540,8 @@ def main() -> None:
         multik_tokens=args.multik_tokens,
         cpu_dataloader_workers=args.cpu_dataloader_workers,
     )
+    if args.reassemble and args.step_num in (None, 3):
+        run_reassembly(args)
 
 
 if __name__ == "__main__":
