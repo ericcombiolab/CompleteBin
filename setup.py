@@ -36,18 +36,21 @@ VERSION = _match.group(1).lstrip("v")
 # completebin-conda-env.yml; `completebin` refuses to start with a clear message
 # listing whatever is missing.
 #
-# `pip install completebin[full]` remains available for users who want pip to
-# bring the whole scientific stack into a fresh, non-conda environment.
+# `pip install .[full]` installs the same pins with pip alone, for a fresh
+# non-conda environment. On Python 3.9, scikit-learn 0.23.2 and hnswlib 0.8.0
+# have no wheels on PyPI, so pip compiles them from source, and the
+# bioinformatics programs (prodigal, hmmer, FragGeneScan, galah, skani) still
+# have to come from conda.
 INSTALL_REQUIRES: list = []
 
 EXTRAS_REQUIRE = {
-    # Complete runtime set, pinned only at the lower bound the code needs.
     # Exact pins, matching completebin-conda-env.yml and the reference
     # environment. "==" rather than ">=" because a newer numpy / scipy /
     # scikit-learn can break the compiled extensions built against the older
     # ABI, or change numerics.
     "full": [
         "numpy==1.23.5",
+        "pandas==1.4.0",
         "scipy==1.8.0",
         "scikit-learn==0.23.2",
         "torch==2.8.0",
@@ -58,6 +61,8 @@ EXTRAS_REQUIRE = {
         "psutil==7.2.2",
         "tqdm==4.67.1",
         "faiss-cpu==1.8.0",
+        # faiss-cpu 1.8.0 imports packaging without declaring it.
+        "packaging==24.2",
     ],
     # Exact KNN backend on its own, for a bare `pip install completebin`.
     "faiss": ["faiss-cpu==1.8.0"],
@@ -81,7 +86,13 @@ setup(
     package_data={"CompleteBin": []},
     exclude_package_data={"CompleteBin": ["__pycache__/*", "*.pyc", "*.pyo"]},
     zip_safe=False,
-    entry_points={"console_scripts": ["completebin=CompleteBin.cli:main"]},
+    entry_points={"console_scripts": [
+        "completebin=CompleteBin.cli:main",
+        # Also shipped by the conda package; declared here so that pip and
+        # editable installs get the command the README and the dependency check
+        # tell users to run.
+        "completebin-pip-deps=CompleteBin.pip_deps:main",
+    ]},
     install_requires=INSTALL_REQUIRES,
     extras_require=EXTRAS_REQUIRE,
     classifiers=[

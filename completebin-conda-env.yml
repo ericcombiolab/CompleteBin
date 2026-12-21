@@ -9,25 +9,29 @@
 # One exception: python is a range (>=3.9,<3.10). An exact python pin would have
 # to be 3.9.25, which only exists in Anaconda's defaults channel (conda-forge's
 # 3.9 series tops out at 3.9.23, and 3.9.23 needs libzlib>=1.3.1 while dashing
-# 0.4.0 requires zlib<1.3); the solver picks 3.9.19 (issue #1).
+# 0.4.0 requires zlib<1.3); the solver picks 3.9.19 (issue #1). perl is pinned to
+# 5.44.0 because conda-forge has no 5.34.0; FragGeneScan and the database's
+# marker script run with it.
 #
-# Split mirrors the conda package (see conda-recipe/completebin/meta.yaml and
-# `completebin-pip-deps`): conda supplies the interpreter, the NumPy / SciPy /
-# scikit-learn trio, pysam, hnswlib and the five bioinformatics programs;
-# PyTorch and the graph libraries are installed with pip.
+# Only conda-forge and bioconda are used; Anaconda's defaults channel is not
+# needed. Conda supplies the interpreter, the NumPy / SciPy / scikit-learn trio,
+# pysam, hnswlib and the bioinformatics programs. PyTorch and the graph
+# libraries come from pip (the pip section at the end, the same list as
+# `completebin-pip-deps`), because conda has no Python 3.9 build of those
+# versions.
 #
-#     conda env create -f completebin-conda-env.yml
+#     conda env create -f completebin-conda-env.yml   # creates the env "completebin"
 #     conda activate completebin
-#     pip install completebin          # or: pip install .
+#     pip install --no-deps .                         # in a clone of this repository
+name: completebin
 channels:
-  - anaconda
   - conda-forge
   - bioconda
-  - defaults
 
 dependencies:
   # interpreter and numerics
   - python >=3.9,<3.10
+  - setuptools ==80.9.0    # scikit-learn 0.23.2 imports pkg_resources from it
   - numpy ==1.23.5
   - pandas ==1.4.0
   - scipy ==1.8.0
@@ -42,7 +46,7 @@ dependencies:
   - galah ==0.4.1
   - gsl ==2.7.0
   - libopenblas ==0.3.25
-  - perl ==5.34.0
+  - perl ==5.44.0
   - fraggenescan ==1.32
   - skani ==0.3.2
 
@@ -50,7 +54,7 @@ dependencies:
   - spades ==4.0.0
   - samtools ==1.21
 
-  # the five pip-side packages, same list as `completebin-pip-deps`
+  # the pip-side packages, same list as `completebin-pip-deps`
   # (CompleteBin/pip_deps.py: PIP_REQUIREMENTS)
   - pip
   - pip:
@@ -59,3 +63,4 @@ dependencies:
       - leidenalg==0.12.0
       - psutil==7.2.2
       - faiss-cpu==1.8.0
+      - packaging==24.2    # imported by faiss-cpu 1.8.0, which does not declare it

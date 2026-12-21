@@ -453,7 +453,7 @@ def check_runtime_dependencies() -> None:
         "",
         "    conda env create -f completebin-conda-env.yml",
         "",
-        "See the 'Dependencies' section of README.md.",
+        "See the 'Installation' section of README.md.",
     ]
     raise SystemExit("\n".join(lines))
 

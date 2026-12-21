@@ -9,7 +9,10 @@ with pip. Some of those pip versions have no conda build for Python 3.9
 (``pytorch 2.8.0``, ``python-igraph 1.0.0``, ``leidenalg 0.12.0``,
 ``psutil 7.2.2``, ``faiss-cpu 1.8.0``), so a pure-conda solve is impossible.
 The conda package therefore declares only what conda can satisfy and points
-users here for the rest.
+users here for the rest. ``packaging`` is installed here too: faiss-cpu 1.8.0
+imports it but does not declare it, so without it ``import faiss`` works only
+after something else (scikit-learn importing setuptools' ``pkg_resources``) has
+put setuptools' vendored copy on ``sys.path``.
 
 Both sides are pinned with ``==`` so the installed combination is exactly the
 one this release was validated against.
@@ -32,6 +35,7 @@ PIP_REQUIREMENTS = [
     "leidenalg==0.12.0",
     "psutil==7.2.2",
     "faiss-cpu==1.8.0",
+    "packaging==24.2",
 ]
 
 

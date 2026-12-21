@@ -11,7 +11,7 @@ microbial dark matter through improved short contig binning*
 
 
 - **Version:** 1.2.3.8
-- **Python:** 3.9 or newer
+- **Python:** 3.9
 - **Platform:** Linux
 - **License:** MIT
 
@@ -57,7 +57,8 @@ The three channels are required, not optional:
 ### 2. Install the pip-side packages once
 
 Five packages have no Python 3.9 conda build, so they are installed by a
-companion command instead of by conda:
+companion command instead of by conda, together with `packaging`, which
+faiss-cpu 1.8.0 imports without declaring it:
 
 ```bash
 completebin-pip-deps
@@ -70,17 +71,41 @@ completebin-pip-deps
 | `leidenalg` | `0.12.0` | no cp39 conda build |
 | `psutil` | `7.2.2` | no cp39 conda build |
 | `faiss-cpu` | `1.8.0` | no cp39 conda build |
+| `packaging` | `24.2` | needed by faiss-cpu 1.8.0, installed with it |
 
-For a specific PyTorch build, forward pip arguments:
+For a specific PyTorch build, install torch from the PyTorch index first.
+`completebin-pip-deps` then keeps it, because `2.8.0+cu128` satisfies
+`torch==2.8.0`:
 
 ```bash
-completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128   # CUDA 12.8
-completebin-pip-deps --index-url https://download.pytorch.org/whl/cpu     # CPU only
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128   # CUDA 12.8
+# or: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu   # CPU only
+completebin-pip-deps
 ```
+
+Do not pass `--index-url` to `completebin-pip-deps` itself: the other packages
+are not on the PyTorch index, so pip stops.
 
 `completebin --help`, `--version` and `--dry-run` work **before** this step; the
 dependency check only runs when binning actually starts, and it prints the exact
 command to run when something is missing.
+
+### Alternative to steps 1 and 2: build the environment from a clone
+
+`completebin-conda-env.yml` lists every dependency at the validated version,
+the pip-side packages included, so a clone of this repository can be set up
+without the conda package:
+
+```bash
+git clone https://github.com/ericcombiolab/CompleteBin.git
+cd CompleteBin
+conda env create -f completebin-conda-env.yml   # creates the environment "completebin"
+conda activate completebin
+pip install --no-deps .
+```
+
+The environment also contains `spades` and `samtools` for the optional bin
+reassembly.
 
 ### 3. Point CompleteBin at the database
 
@@ -437,12 +462,35 @@ Bin reassembly is new and off by default.
   `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
   and `binning_with_all_steps`. This matters only when these functions are
   called directly.
-- **`requirements.txt` removed.** It was left over from older versions, no
-  installation step in this README used it, and it listed only minimum
-  versions (and not numpy, scipy, scikit-learn or tqdm), so
-  `pip install -r requirements.txt` gave an environment that was never tested.
-  Install with conda as described in [Installation](#installation);
-  `completebin-conda-env.yml` lists the exact version of every dependency.
+- **Dependency files.**
+  - `completebin-conda-env.yml` now works with the documented
+    `conda env create -f completebin-conda-env.yml`. It did not name the
+    environment, so conda stopped with "The environment file(s) do not specify
+    a name or prefix"; it now creates `completebin`. It uses only conda-forge
+    and bioconda, pins perl to 5.44.0 because conda-forge has no perl 5.34.0,
+    and pins setuptools to 80.9.0, whose `pkg_resources` scikit-learn 0.23.2
+    imports.
+  - `packaging` 24.2 is a pinned dependency (`completebin-pip-deps`, the
+    environment file and the `full` extra). faiss-cpu 1.8.0 imports it without
+    declaring it, so `import faiss` worked only after scikit-learn had imported
+    setuptools' `pkg_resources`.
+  - `completebin-pip-deps` is also installed by `pip install .` and editable
+    installs. Before, only the conda package provided it, although the
+    dependency check tells users to run it.
+  - The README's command for a specific PyTorch build,
+    `completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128`,
+    failed because the other pip-side packages are not on the PyTorch index.
+    Install torch from that index first, then run `completebin-pip-deps`.
+  - The README describes building the environment from a clone with
+    `completebin-conda-env.yml`, which the dependency check already suggests.
+  - The `full` extra (`pip install .[full]`) includes pandas, like the
+    environment file.
+  - `requirements.txt` removed. It was left over from older versions, no
+    installation step in this README used it, and it listed only minimum
+    versions (and not numpy, scipy, scikit-learn or tqdm), so
+    `pip install -r requirements.txt` gave an environment that was never
+    tested. Install with conda as described in [Installation](#installation);
+    `completebin-conda-env.yml` lists the exact version of every dependency.
 
 ---
 
