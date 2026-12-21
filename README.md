@@ -338,6 +338,36 @@ The docstring covers the full parameter set, including the split-workflow
 
 ---
 
+## What's new in 1.2.3.8.dev0 (develop, unreleased)
+
+Changes relative to 1.2.3.7 (public commit d53eaf0). Binning results are
+unchanged: the clustering and deduplication code is the same as in 1.2.3.7.
+
+- **The `--reuse` setting is checked before cached clustering results are
+  reused.** Round-1 and round-2 clustering results in the temporary directory
+  now record the `--reuse` setting they were made with
+  (`clustering_settings.json` in `first_clustering_bins` and
+  `second_clustering_bins`). A rerun on the same `--temp-dir` with the other
+  setting stops with an error. Before, it silently reused the old bins: a
+  1.2.3.6 temporary directory, whose bins share contigs, rerun with the default
+  `--reuse false` would still give bins with shared contigs. Results cached by
+  1.2.3.7 or older have no settings file. Their setting is inferred from the
+  bins (contigs shared between bins mean `true`, disjoint bins mean `false`) and
+  then recorded. The check takes about one second on the largest samples
+  tested.
+- **Option aliases.** `--reuse-contig` and `--reuse_contig` are accepted as
+  aliases of `--reuse`.
+- **Logging.** The log states whether contig reuse is on. `--dry-run` prints
+  `reuse_contig` and notes when the setting is ignored
+  (`--ensemble-clustering false`).
+- **Python API defaults.** `clustering_and_dereplication` and
+  `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
+  and `binning_with_all_steps`. This matters only when these functions are
+  called directly.
+- **Version.** `completebin --version` prints `CompleteBin v1.2.3.8.dev0`.
+
+---
+
 ## What's new in 1.2.3.7
 
 - **Multi-k token layout (`--multik-tokens {9,10,14}`, default `10`).** The
