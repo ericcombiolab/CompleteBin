@@ -520,7 +520,7 @@ def process_galah_with_SCGs(
     markerset_path: str,
     bac_contigName2_gene2num: dict,
     arc_contigName2_gene2num: dict,
-    reuse_contig=True,
+    reuse_contig=False,
     cpus=64,
     embeddings=None, coverage_profile_path=None,
     prefer_longer=True,

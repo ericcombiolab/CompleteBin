@@ -99,21 +99,43 @@ def _record_clustering_settings(bins_folder: str, reuse_contig: bool) -> None:
         json.dump({"reuse_contig": bool(reuse_contig)}, fh)
 
 
+def _bins_share_contigs(bins_folder: str) -> bool:
+    """Return True when any contig is in more than one bin FASTA of *bins_folder*."""
+    seen = set()
+    for fname in sorted(os.listdir(bins_folder)):
+        if not fname.endswith(".fasta"):
+            continue
+        with open(os.path.join(bins_folder, fname)) as fh:
+            for line in fh:
+                if line.startswith(">"):
+                    name = line.rstrip("\n")
+                    if name in seen:
+                        return True
+                    seen.add(name)
+    return False
+
+
 def _check_cached_clustering_settings(bins_folder: str, reuse_contig: bool) -> None:
     """Refuse to reuse a cached clustering result made with a different ``reuse_contig``.
 
-    Results cached by older versions carry no settings file and cannot be
-    checked, so they are reused as before, with a warning.
+    Versions up to 1.2.3.7 record no settings file. For their caches the setting
+    is inferred from the bins: contigs shared between bins can only come from
+    ``reuse_contig=True`` (the 1.2.3.6 behaviour), and disjoint bins are taken
+    as ``reuse_contig=False`` (the 1.2.3.7 default). The inferred setting is
+    then recorded like a fresh one.
     """
     path = os.path.join(bins_folder, _CLUSTERING_SETTINGS)
     if not os.path.exists(path):
-        logger.warning(
-            f"--> {bins_folder} has no recorded settings (made by an older version); "
-            f"reusing it as is. Use a fresh temporary directory if it was made with a "
-            f"different reuse_contig setting.")
-        return
-    with open(path) as fh:
-        cached = json.load(fh).get("reuse_contig")
+        cached = _bins_share_contigs(bins_folder)
+        logger.info(
+            f"--> {bins_folder} has no recorded settings (made by CompleteBin 1.2.3.7 or "
+            f"older); its bins {'share' if cached else 'do not share'} contigs, so it is "
+            f"treated as made with reuse_contig={cached}.")
+        if cached == bool(reuse_contig):
+            _record_clustering_settings(bins_folder, cached)
+    else:
+        with open(path) as fh:
+            cached = json.load(fh).get("reuse_contig")
     if cached is not None and bool(cached) != bool(reuse_contig):
         raise ValueError(
             f"{bins_folder} was clustered with reuse_contig={cached}, but this run asks for "
@@ -1088,7 +1110,7 @@ def binning_with_all_steps(
     if not ensemble_clustering:
         logger.info("--> ensemble_clustering=False: 使用 IMPROVEMENT.md 的 H1 方案"
                     "（先选划分 → 粗筛+精筛 → k-means 重聚）。")
-        if not reuse_contig:
+        if reuse_contig:
             logger.info("--> reuse_contig only applies to the ensemble scheme; "
                         "it is ignored with ensemble_clustering=False.")
         run_improved_clustering(

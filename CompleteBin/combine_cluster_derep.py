@@ -33,7 +33,7 @@ def clustering_and_dereplication(
     bin_output_folder_path: str,
     leiden_iter_mode,  # ="accurate" or "fast"
     clustering_stages=1,
-    reuse_contig=True,
+    reuse_contig=False,
     coverage_profile_path=None,
     leiden_seed: int = 42,
     prefer_longer=True,
