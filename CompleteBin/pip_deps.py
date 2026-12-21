@@ -25,7 +25,7 @@ CPU-only or a specific CUDA build of PyTorch.
 import subprocess
 import sys
 
-# Keep in sync with completebin-conda-env.yml and requirements.txt.
+# Keep in sync with completebin-conda-env.yml and the "full" extra in setup.py.
 PIP_REQUIREMENTS = [
     "torch==2.8.0",
     "python-igraph==1.0.0",

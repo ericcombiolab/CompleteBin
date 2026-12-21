@@ -437,6 +437,12 @@ Bin reassembly is new and off by default.
   `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
   and `binning_with_all_steps`. This matters only when these functions are
   called directly.
+- **`requirements.txt` removed.** It was left over from older versions, no
+  installation step in this README used it, and it listed only minimum
+  versions (and not numpy, scipy, scikit-learn or tqdm), so
+  `pip install -r requirements.txt` gave an environment that was never tested.
+  Install with conda as described in [Installation](#installation);
+  `completebin-conda-env.yml` lists the exact version of every dependency.
 
 ---
 
