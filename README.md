@@ -375,12 +375,27 @@ The docstring covers the full parameter set, including the split-workflow
 ---
 
 
-## Citation
+> Zou B, Zhang Z, Wang X, Tao R, Gu N, Kristiansen K, Li S, Han M, Zhang L.
+> CompleteBin: A transformer-based framework unlocks microbial dark matter
+> through improved short contig binning. *bioRxiv* 2025.04.20.649691 (2025).
+> https://doi.org/10.1101/2025.04.20.649691
 
-If CompleteBin contributes to your work, please cite:
+```bibtex
+@article{Zou2025CompleteBin,
+  author  = {Zou, Bohao and Zhang, Zhenmiao and Wang, Xiaohan and Tao, Rong and
+             Gu, Nianzhen and Kristiansen, Karsten and Li, ShuaiCheng and
+             Han, Mo and Zhang, Lu},
+  title   = {CompleteBin: A transformer-based framework unlocks microbial dark
+             matter through improved short contig binning},
+  journal = {bioRxiv},
+  year    = {2025},
+  doi     = {10.1101/2025.04.20.649691},
+  url     = {https://doi.org/10.1101/2025.04.20.649691}
+}
+```
 
-> Dynamic Contrastive Learning with Pretrained Deep Language Model Enhances
-> Metagenome Binning for Contigs.
+This is a preprint; the citation will be updated when the peer-reviewed
+version is published.
 
 
 ---
