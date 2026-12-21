@@ -19,122 +19,73 @@ microbial dark matter through improved short contig binning*
 
 ## Installation
 
-CompleteBin is published on **anaconda.org as `csbhzou/completebin`**, so a single
-`conda create` brings the code, the runtime stack and the five external programs.
+CompleteBin is installed from this repository into a conda environment built
+from `completebin-conda-env.yml`. The file pins every dependency to the version
+this release was tested with. Conda installs Python 3.9, the scientific Python
+packages and the bioinformatics programs from conda-forge and bioconda; pip
+installs PyTorch and the graph libraries, which have no conda build for
+Python 3.9.
 
-### 1. Create an environment and install the package
-
-```bash
-conda create -n completebin \
-  -c csbhzou -c conda-forge -c bioconda \
-  "completebin=1.2.3.8=py_0"
-
-conda activate completebin      # required: the launcher resolves "python" from PATH
-completebin --version           # CompleteBin v1.2.3.8
-```
-
-To add it to an environment you already use, replace the first command with:
-
-```bash
-conda install -c csbhzou -c conda-forge -c bioconda "completebin=1.2.3.8=py_0"
-```
-
-`"completebin=1.2.3.8=py_0"` pins both the version and the build, which is what
-makes the install reproducible. Drop the `=py_0` suffix to let conda take the
-newest build of 1.2.3.8 instead.
-
-The package requires `python >=3.9,<3.10` (a range, not an exact python pin), so
-the three channels above are enough: the `defaults` channel is not needed.
-
-The three channels are required, not optional:
-
-| Channel | Provides |
-|---|---|
-| `csbhzou` | `completebin` itself |
-| `conda-forge` | python 3.9, numpy, scipy, scikit-learn, pysam, hnswlib, tqdm |
-| `bioconda` | prodigal, hmmer, fraggenescan, galah, skani |
-
-### 2. Install the pip-side packages once
-
-Five packages have no Python 3.9 conda build, so they are installed by a
-companion command instead of by conda, together with `packaging`, which
-faiss-cpu 1.8.0 imports without declaring it:
-
-```bash
-completebin-pip-deps
-```
-
-| Package | Version | Why not conda |
-|---|---|---|
-| `torch` | `2.8.0` | conda-forge builds pytorch >= 2.8 only for Python >= 3.10 |
-| `python-igraph` | `1.0.0` | no cp39 conda build |
-| `leidenalg` | `0.12.0` | no cp39 conda build |
-| `psutil` | `7.2.2` | no cp39 conda build |
-| `faiss-cpu` | `1.8.0` | no cp39 conda build |
-| `packaging` | `24.2` | needed by faiss-cpu 1.8.0, installed with it |
-
-For a specific PyTorch build, install torch from the PyTorch index first.
-`completebin-pip-deps` then keeps it, because `2.8.0+cu128` satisfies
-`torch==2.8.0`:
-
-```bash
-pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128   # CUDA 12.8
-# or: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu   # CPU only
-completebin-pip-deps
-```
-
-Do not pass `--index-url` to `completebin-pip-deps` itself: the other packages
-are not on the PyTorch index, so pip stops.
-
-`completebin --help`, `--version` and `--dry-run` work **before** this step; the
-dependency check only runs when binning actually starts, and it prints the exact
-command to run when something is missing.
-
-### Alternative to steps 1 and 2: build the environment from a clone
-
-`completebin-conda-env.yml` lists every dependency at the validated version,
-the pip-side packages included, so a clone of this repository can be set up
-without the conda package:
+### 1. Create the environment
 
 ```bash
 git clone https://github.com/ericcombiolab/CompleteBin.git
 cd CompleteBin
 conda env create -f completebin-conda-env.yml   # creates the environment "completebin"
 conda activate completebin
-pip install --no-deps .
 ```
 
-The environment also contains `spades` and `samtools` for the optional bin
-reassembly.
+Add `-n <name>` to `conda env create` for another environment name. The file
+uses only the conda-forge and bioconda channels; Anaconda's `defaults` channel
+is not needed.
 
-### 3. Point CompleteBin at the database
+| Installed by | Packages |
+|---|---|
+| conda | python 3.9, numpy, pandas, scipy, scikit-learn, pysam, hnswlib, tqdm; prodigal, hmmer, FragGeneScan, galah, skani; spades and samtools for the optional bin reassembly |
+| pip | torch, python-igraph, leidenalg, psutil and faiss-cpu, which have no conda build for Python 3.9 at these versions, and packaging, which faiss-cpu needs |
 
-The database is **not** part of the conda package (it is 322 MB and changes far
-less often than the code). Download it once from Google Drive:
+### 2. Install CompleteBin
+
+```bash
+pip install --no-deps .        # in the clone, with the environment active
+completebin --version          # CompleteBin v1.2.3.8
+```
+
+`--no-deps` keeps pip from changing the versions that the environment pins.
+
+PyTorch comes from PyPI, whose torch 2.8.0 for Linux is built with CUDA 12.8
+and also runs on CPU. To replace it with the smaller CPU-only build:
+
+```bash
+pip install --force-reinstall --no-deps torch==2.8.0 \
+  --index-url https://download.pytorch.org/whl/cpu
+```
+
+`completebin --help`, `--version` and `--dry-run` work even when a dependency
+is missing. The dependency check runs when binning starts, and it prints the
+command that installs whatever is missing: `conda install ...` for conda
+packages, `completebin-pip-deps` for the pip packages.
+
+### 3. Download the database
+
+The database (322 MB) is not part of this repository and changes far less often
+than the code. Download it once from Google Drive:
 <https://drive.google.com/file/d/1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE/view?usp=sharing>
 
 ```bash
-# gdown handles Google Drive's "file too large to scan" confirmation page
-pip install gdown
-gdown 1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE -O completebin-db-v1.2.3.6.tar.gz
-
+wget -O completebin-db-v1.2.3.6.tar.gz \
+  "https://drive.usercontent.google.com/download?id=1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE&export=download&confirm=t"
 sha256sum completebin-db-v1.2.3.6.tar.gz   # 193a0c123b60fccbb48fad133e7994b7f01f85af735b191e2ccb7802794256a4
 tar -xzf completebin-db-v1.2.3.6.tar.gz
 export CompleteBin_DB=$PWD/CompleteBin-DB-v1.2.3.6
 ```
 
-Without `gdown`, the direct URL works as well:
+`gdown 1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE -O completebin-db-v1.2.3.6.tar.gz`
+works as well (`pip install gdown`). Always check the checksum: a download that
+fetched Google Drive's confirmation page instead of the file is a few kilobytes
+of HTML, and `sha256sum` catches it.
 
-```bash
-wget -O completebin-db-v1.2.3.6.tar.gz \
-  "https://drive.google.com/uc?export=download&confirm=t&id=1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE"
-```
-
-Always check the checksum: a Drive download that fetched the confirmation page
-instead of the file produces a file of a few kilobytes, and the `sha256sum` step
-above catches it.
-
-Add that `export` line to `~/.bashrc` to make it permanent, or pass `--db` per
+Add the `export` line to `~/.bashrc` to make it permanent, or pass `--db` per
 run. See the *Database* section for the directory layout.
 
 ### Verify the installation
@@ -149,10 +100,9 @@ completebin -c contigs.fasta -b sample.sorted.bam \
 ## Database
 
 CompleteBin needs a data directory containing marker sets, HMM models, and the
-pretrained weights. **The database is not part of the conda package**: the
-pretrained checkpoint alone is 329 MB, and bundling it would add that to every
-environment while the database changes far less often than the code. It is
-published as a separate tarball on Google Drive.
+pretrained weights. **The database is not part of this repository**: the
+pretrained checkpoint alone is 329 MB, and the database changes far less often
+than the code. It is published as a separate tarball on Google Drive.
 
 ### Download and unpack
 
@@ -161,11 +111,10 @@ Hosted on Google Drive:
 
 ```bash
 # completebin-db-v1.2.3.6.tar.gz, 307 MiB (322 MB)
-pip install gdown
-gdown 1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE -O completebin-db-v1.2.3.6.tar.gz
+wget -O completebin-db-v1.2.3.6.tar.gz \
+  "https://drive.usercontent.google.com/download?id=1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE&export=download&confirm=t"
 
-# or, without gdown:
-# wget -O completebin-db-v1.2.3.6.tar.gz "https://drive.google.com/uc?export=download&confirm=t&id=1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE"
+# or: pip install gdown; gdown 1kNFsv-DVWcdjOu3WF2mFZBDAWwucsTJE -O completebin-db-v1.2.3.6.tar.gz
 
 # Verify the archive (SHA-256 shown below)
 sha256sum completebin-db-v1.2.3.6.tar.gz
@@ -399,7 +348,8 @@ The docstring covers the full parameter set, including the split-workflow
 
 The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 1.2.3.8 adds optional bin reassembly (step 4), checks the `--reuse` setting
-before cached clustering results are reused, and fixes the dependency files.
+before cached clustering results are reused, fixes the dependency files, and
+is installed from this repository with `completebin-conda-env.yml`.
 
 ---
 ## Citation

@@ -8,8 +8,9 @@ bioinformatics programs, while PyTorch and the graph libraries were installed
 with pip. Some of those pip versions have no conda build for Python 3.9
 (``pytorch 2.8.0``, ``python-igraph 1.0.0``, ``leidenalg 0.12.0``,
 ``psutil 7.2.2``, ``faiss-cpu 1.8.0``), so a pure-conda solve is impossible.
-The conda package therefore declares only what conda can satisfy and points
-users here for the rest. ``packaging`` is installed here too: faiss-cpu 1.8.0
+Conda therefore provides only what it can. The pip section of
+completebin-conda-env.yml installs the rest, and so does this command, for an
+environment that lacks them. ``packaging`` is installed here too: faiss-cpu 1.8.0
 imports it but does not declare it, so without it ``import faiss`` works only
 after something else (scikit-learn importing setuptools' ``pkg_resources``) has
 put setuptools' vendored copy on ``sys.path``.
@@ -20,10 +21,11 @@ one this release was validated against.
 Usage
 -----
     completebin-pip-deps
-    completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128
 
-Any extra arguments are forwarded to ``pip install``, which is how you select a
-CPU-only or a specific CUDA build of PyTorch.
+Any extra arguments are forwarded to ``pip install``. Do not pass
+``--index-url`` to choose a PyTorch build: the other packages are only on PyPI.
+Install torch from the PyTorch index first instead; this command then keeps it,
+because a build such as ``2.8.0+cpu`` satisfies ``torch==2.8.0``.
 """
 import subprocess
 import sys
@@ -46,7 +48,7 @@ def main(argv=None) -> int:
     command += PIP_REQUIREMENTS
     command += argv
 
-    print("CompleteBin: the conda package covers part of the runtime stack;")
+    print("CompleteBin: conda provides part of the runtime stack;")
     print("these packages are installed with pip at the pinned versions:")
     for spec in PIP_REQUIREMENTS:
         print(f"  {spec}")

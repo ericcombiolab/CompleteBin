@@ -40,6 +40,14 @@ Bin reassembly is new and off by default.
   `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
   and `binning_with_all_steps`. This matters only when these functions are
   called directly.
+- **Installation.** CompleteBin is installed from a clone of this repository
+  into an environment built from `completebin-conda-env.yml`, instead of from a
+  conda channel; see [Installation](README.md#installation). Two commands of
+  the old instructions failed:
+  `completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128`,
+  because the other pip-side packages are not on the PyTorch index (the README
+  now shows how to switch to the CPU-only PyTorch build), and the direct Google
+  Drive URL of the database, which returns an HTML page instead of the file.
 - **Dependency files.**
   - `completebin-conda-env.yml` now works with the documented
     `conda env create -f completebin-conda-env.yml`. It did not name the
@@ -55,12 +63,6 @@ Bin reassembly is new and off by default.
   - `completebin-pip-deps` is also installed by `pip install .` and editable
     installs. Before, only the conda package provided it, although the
     dependency check tells users to run it.
-  - The README's command for a specific PyTorch build,
-    `completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128`,
-    failed because the other pip-side packages are not on the PyTorch index.
-    Install torch from that index first, then run `completebin-pip-deps`.
-  - The README describes building the environment from a clone with
-    `completebin-conda-env.yml`, which the dependency check already suggests.
   - The `full` extra (`pip install .[full]`) includes pandas, like the
     environment file.
   - `requirements.txt` removed. It was left over from older versions, no
