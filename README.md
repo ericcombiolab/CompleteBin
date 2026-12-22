@@ -13,7 +13,7 @@ microbial dark matter through improved short contig binning*
 - **Version:** 1.2.3.8
 - **Python:** 3.9
 - **Platform:** Linux
-- **License:** MITNC-1.0 (MIT + NO CLAUDE, source-available)
+- **License:** None
 
 ---
 
@@ -467,10 +467,4 @@ version is published.
 
 ## License
 
-MIT + NO CLAUDE License (MITNC-1.0, SPDX `LicenseRef-MITNC-1.0`): MIT-style
-permissions for everyone except Anthropic, PBC, its affiliates, and systems
-acting for them; all rights are reserved against those excluded parties. This
-is a source-available custom license, not an OSI-approved open-source license.
-See `LICENSE`; the license text follows
-[the-shop/mitnc](https://github.com/the-shop/mitnc) with the copyright line
-changed to this project.
+
