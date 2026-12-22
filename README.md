@@ -68,12 +68,17 @@ completebin-pip-deps
 | `faiss-cpu` | `1.8.0` | no cp39 conda build |
 | `packaging` | `24.2` | imported by faiss-cpu 1.8.0 without declaring it |
 
-For a specific PyTorch build, forward pip arguments:
+PyTorch comes from PyPI, whose torch 2.8.0 for Linux is built with CUDA 12.8
+and also runs on CPU. For another build, such as the smaller CPU-only one,
+install torch first; `completebin-pip-deps` keeps it and installs the rest:
 
 ```bash
-completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128   # CUDA 12.8
-completebin-pip-deps --index-url https://download.pytorch.org/whl/cpu     # CPU only
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+completebin-pip-deps
 ```
+
+Do not pass `--index-url` to `completebin-pip-deps` itself: the PyTorch index
+does not have python-igraph, leidenalg or faiss-cpu.
 
 `completebin --help`, `--version` and `--dry-run` work even before this step;
 the dependency check runs when binning starts and prints the missing packages
@@ -128,7 +133,7 @@ is missing. The dependency check runs when binning starts, and it prints the
 command that installs whatever is missing: `conda install ...` for conda
 packages, `completebin-pip-deps` for the pip packages.
 
-### 3. Download the database
+### Download the database
 
 The database (322 MB) is not part of this repository and changes far less often
 than the code. Download it once from Google Drive:
