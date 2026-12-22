@@ -40,10 +40,21 @@ Bin reassembly is new and off by default.
 - **Logging.** The log states whether contig reuse is on. `--dry-run` prints
   `reuse_contig` and notes when the setting is ignored
   (`--ensemble-clustering false`).
-- **Python API defaults.** `clustering_and_dereplication` and
-  `process_galah_with_SCGs` now default to `reuse_contig=False`, like the CLI
-  and `binning_with_all_steps`. This matters only when these functions are
-  called directly.
+- **Python API.**
+  - Step 4 is a separate function, `CompleteBin.Reassembly.reassemble_bins`.
+    `binning_with_all_steps` covers steps 1-3 and now raises `ValueError` when
+    `step_num` is not 1, 2, 3 or `None`. Before, any other value, such as 4,
+    ran steps 1-3 again and overwrote the bins.
+  - `binning_with_all_steps` creates missing folders at the start, including
+    parent folders: the temporary folder always, the output folder when step 3
+    is to run. Before, a missing parent folder was an error, and for the output
+    folder the error came only at the end of step 3.
+  - The README example runs under `if __name__ == "__main__":`. Without that
+    line it hung when run as a script, because the worker processes import the
+    script again. The docstring now describes all parameters.
+  - `clustering_and_dereplication` and `process_galah_with_SCGs` now default to
+    `reuse_contig=False`, like the CLI and `binning_with_all_steps`. This
+    matters only when these functions are called directly.
 - **Installation.** CompleteBin is installed from a clone of this repository
   into an environment built from `completebin-conda-env.yml`, instead of from a
   conda channel; see [Installation](README.md#installation). Two commands of

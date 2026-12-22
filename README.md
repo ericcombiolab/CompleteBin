@@ -316,23 +316,43 @@ finished.
 
 ## Python API
 
-The CLI is a thin wrapper around `binning_with_all_steps`:
+`binning_with_all_steps` runs steps 1-3 and `reassemble_bins` runs the optional
+step 4. The CLI is a thin wrapper around these two functions:
 
 ```python
 from CompleteBin.Binning_steps import binning_with_all_steps
+from CompleteBin.Reassembly import reassemble_bins
 
-binning_with_all_steps(
-    contig_file_path="assembly.contigs.fasta",
-    sorted_bam_file_list=["sample.sorted.bam"],
-    temp_file_folder_path="work/completebin",
-    bin_output_folder_path="results/completebin",
-    db_folder_path="/path/to/CompleteBin-DB-v1.2.3.6",
-    training_device="cuda:0",
-)
+if __name__ == "__main__":  # required in a script, see below
+    # steps 1-3
+    binning_with_all_steps(
+        contig_file_path="assembly.contigs.fasta",
+        sorted_bam_file_list=["sample.sorted.bam"],
+        temp_file_folder_path="work/completebin",
+        bin_output_folder_path="results/completebin",
+        db_folder_path="/path/to/CompleteBin-DB-v1.2.3.6",
+        training_device="cuda:0",
+    )
+
+    # step 4 (optional), writes results/completebin/reassembled_bins/
+    reassemble_bins(
+        bin_folder="results/completebin",
+        bam_paths=["sample.sorted.bam"],
+        temp_folder="work/completebin",
+        db_folder_path="/path/to/CompleteBin-DB-v1.2.3.6",
+        checkm2_path="/path/to/checkm2_env/bin",
+        checkm2_db="/path/to/CheckM2_database/uniref100.KO.1.dmnd",
+    )
 ```
 
-The docstring covers the full parameter set, including the split-workflow
-`step_num`, training hyperparameters, and clustering switches.
+Keep the `if __name__ == "__main__":` line. CompleteBin starts worker processes
+with Python's `spawn` method, which imports the script again in every worker;
+without that line the script hangs.
+
+`step_num=1`, `2` or `3` runs a single step, as in the
+[split CPU/GPU workflow](#split-cpugpu-workflow). The docstrings of the two
+functions cover all parameters, and [docs/reassembly.md](docs/reassembly.md)
+lists what step 4 needs.
 
 ---
 

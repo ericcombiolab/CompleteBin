@@ -708,6 +708,13 @@ def binning_with_all_steps(
     contigs. Cached products in ``temp_file_folder_path`` are reused, making
     it possible to run the three stages on different CPU/GPU nodes.
 
+    Step 4, the optional bin reassembly, is a separate function to call
+    afterwards: ``CompleteBin.Reassembly.reassemble_bins``.
+
+    In a script, call this function under ``if __name__ == "__main__":``.
+    Worker processes are started with the ``spawn`` method, which imports the
+    script again in every worker; without the guard the run never finishes.
+
     Args:
         contig_file_path (str): Input contig FASTA. Contig identifiers are
             normalised internally to remove whitespace.
@@ -715,8 +722,10 @@ def binning_with_all_steps(
             construct contig coverage profiles.
         temp_file_folder_path (str): Persistent work directory for cached
             features, training artefacts, marker-gene calls and clustering data.
+            Created if missing, with its parent folders.
         bin_output_folder_path (str): Destination directory for final MAG FASTAs
-            and ``MetaInfo.tsv``.
+            and ``MetaInfo.tsv``. Created if missing, with its parent folders,
+            unless only stage 1 or 2 is run.
         n_views (int): Number of augmented views used for contrastive training.
         feature_dim (int): Requested feature dimension before any automatic
             feature-dimension selection.
@@ -754,11 +763,29 @@ def binning_with_all_steps(
         step_num (int, optional): Split-workflow stop point: ``1`` prepares
             data then returns; ``2`` trains using prepared data then returns;
             ``3`` runs binning/clustering using cached stages 1 and 2; None
-            runs the complete workflow in one invocation.
+            runs the complete workflow in one invocation. Any other value
+            raises ``ValueError``.
         remove_temp_files (bool): Remove first/second clustering temporary
             directories after their corresponding outputs are finalised.
         auto_disable_pretrain (bool): Automatically skip pretrained weights when
             the input statistics indicate that pretraining is unsuitable.
+        pretrain_model_weight_path (str, optional): Pretrained checkpoint. If
+            None, ``CheckPoint/pretrain_weight_ep127.pth`` in the database
+            directory is used.
+        low_gap_extra_batches (int): Extra mini-batches of short contigs pulled
+            in when the training length threshold is lowered.
+        reexec_for_hash_seed (bool): If ``PYTHONHASHSEED`` is not set, set it and
+            restart the calling script once, so that sets iterate in the same
+            order in every run. Code before this call then runs twice. ``False``
+            sets it only for worker processes started later.
+        multik_tokens (int): Token layout of the contrastive model: ``9``, ``10``
+            or ``14``, as described for the CLI option ``--multik-tokens``.
+        cpu_dataloader_workers (int): Data-loader workers for CPU training;
+            ``0`` loads the batches in the main process.
+        ensemble_clustering (bool): ``True`` (default) runs the two Leiden rounds,
+            Galah consensus, contig deduplication and K-means described above.
+            ``False`` chooses one partition from the first-round Leiden grid,
+            filters its bins and re-clusters the discarded contigs with K-means.
         reuse_contig (bool): Ensemble scheme only. ``False`` (default) runs
             ``contig_level_dedup``, so every contig ends up in at most one bin;
             when copies tie on the SCG score, the smaller bin keeps the shared
@@ -768,6 +795,11 @@ def binning_with_all_steps(
             round-1/round-2 results record the setting they were made with,
             and reusing them with the other setting raises an error.
     """
+    if step_num not in (None, 1, 2, 3):
+        raise ValueError(
+            f"step_num must be 1, 2, 3 or None, not {step_num!r}. For step 4 (bin reassembly), "
+            f"call CompleteBin.Reassembly.reassemble_bins."
+        )
     seed = 2048
     cov_time_s = time.time()
     # 可复现性：在任何子进程被创建之前，先把字符串哈希随机化固定下来。
@@ -785,8 +817,11 @@ def binning_with_all_steps(
         cpu_workers = psutil.cpu_count() // 3 + 1
     logger.info(f"--> Total CPUs: {psutil.cpu_count()}. Number of {cpu_workers} CPUs are applied.")
 
-    if os.path.exists(temp_file_folder_path) is False:
-        os.mkdir(temp_file_folder_path)
+    # Create the folders up front, with missing parents, as the CLI does. A bad output path then
+    # stops the run here and not at the end of step 3, when the bins are written.
+    os.makedirs(temp_file_folder_path, exist_ok=True)
+    if step_num in (None, 3):
+        os.makedirs(bin_output_folder_path, exist_ok=True)
 
     #############################################
     # Remove the space in the name of contigs.
