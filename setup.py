@@ -76,7 +76,7 @@ setup(
     description="Metagenomic binning of contigs with dynamic contrastive learning.",
     long_description=README,
     long_description_content_type="text/markdown",
-    license="MIT",
+    license="LicenseRef-MITNC-1.0",
     license_files=("LICENSE",),
     python_requires=">=3.9",
     # Restrict to the package itself: the repository also contains top-level
@@ -99,7 +99,7 @@ setup(
         "Development Status :: 4 - Beta",
         "Environment :: Console",
         "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: MIT License",
+        "License :: Other/Proprietary License",
         "Operating System :: POSIX :: Linux",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.9",

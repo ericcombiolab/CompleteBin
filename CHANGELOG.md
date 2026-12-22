@@ -5,13 +5,39 @@ described in the [README](README.md).
 
 ## 1.2.3.8
 
-Changes relative to 1.2.3.7 (public commit d53eaf0). Binning results are
-unchanged: the clustering and deduplication code is the same as in 1.2.3.7.
-On CAMI2 marine sample 1 (MEGAHIT), step 3 run from scratch gave the same 69
-bins with the same quality values in both versions. Only the bin numbers
-differed; they vary between any two runs, because Galah writes its clusters in
-a different order each time when it uses several threads.
-Bin reassembly is new and off by default.
+Changes relative to 1.2.3.7 (public commit d53eaf0). This tree also ports the
+1.2.3.7 build `py_2` clustering/deduplication fixes (see below); compared with
+the earlier 1.2.3.8 development snapshot, those changes alter tie-breaking and
+Galah input order, so binning results are expected to follow the `py_2` rule
+instead of the old path-based tie-break. The non-deduplication 1.2.3.8 changes
+(optional bin reassembly, cached-setting checks, dependency fixes) are
+unchanged. Bin reassembly is new and off by default.
+
+- **Ported from 1.2.3.7 build `py_2`.**
+  - SCG tie rule: `score -> effective contamination (cont < 1% treated as 0) ->
+    completeness -> total size (shorter first) -> N50 (larger first) -> path`,
+    shared by Galah representative selection, `contig_level_dedup` (with natural
+    filename fallback) and `post_galah_dedup`. The SHA1 metadata hash and the old
+    `(score, path)` fallback are gone; missing `size`/`N50` metadata is an
+    error. `getScore` is unchanged. `prefer_longer` keeps its evidence checks
+    and tries longer candidates first, then higher N50.
+  - `run_galah` writes the candidate list in natural order, overwrites
+    `files_path.txt`, checks Galah's exit status and re-runs when `clusters.tsv`
+    is missing or empty.
+  - `post_galah_dedup` uses all bins (`completeness = 100`,
+    `mag_length_threshold = 0`), keeps the best bin by the shared tie rule,
+    rewrites `MetaInfo.tsv` to match remaining FASTAs, logs removed bins and
+    raises on skani failure; docs use the 97.8% containment threshold.
+  - `SelfSupervisedMethodsTrainer`'s `seed_dataloader_workers` default is
+    `True` (as in 1.2.3.7 `py_2`), so NumPy/Python RNG is seeded in every
+    DataLoader worker and step-2 training randomness matches `py_2`.
+  - License: MIT + NO CLAUDE License (MITNC-1.0, `LicenseRef-MITNC-1.0`, see
+    `LICENSE`).
+- **Conda distribution.** Published as `completebin=1.2.3.8=py_0` on
+  anaconda.org `csbhzou/completebin`; the package declares the full conda side
+  of `completebin-conda-env.yml` (including `pandas`, `setuptools`, `perl`,
+  `spades` and `samtools`), and `completebin-pip-deps` installs the six pip-side
+  packages (including `packaging==24.2`).
 
 - **Optional bin reassembly (step 4).** `--step-num 4`, or `--reassemble true`
   with a full run, reassembles every bin with completeness >= 50% and

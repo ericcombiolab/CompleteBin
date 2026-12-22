@@ -788,10 +788,12 @@ def binning_with_all_steps(
             filters its bins and re-clusters the discarded contigs with K-means.
         reuse_contig (bool): Ensemble scheme only. ``False`` (default) runs
             ``contig_level_dedup``, so every contig ends up in at most one bin;
-            when copies tie on the SCG score, the smaller bin keeps the shared
-            contigs. ``True`` (the 1.2.3.6 behaviour) runs ``post_galah_dedup``,
-            which only removes redundant low-completeness containment
-            duplicates, so contigs may still be shared across bins. Cached
+            ties follow the shared SCG rule (score, effective contamination,
+            completeness, total length, N50, filename). ``True`` runs
+            ``post_galah_dedup`` over all bins (completeness <= 100%, length >=
+            0 bp): skani mutual containment >= 97.8% merges bins, the best bin
+            per cluster is kept by the same tie rule and MetaInfo.tsv is
+            rewritten; contigs may still be shared across bins. Cached
             round-1/round-2 results record the setting they were made with,
             and reusing them with the other setting raises an error.
     """

@@ -13,20 +13,82 @@ microbial dark matter through improved short contig binning*
 - **Version:** 1.2.3.8
 - **Python:** 3.9
 - **Platform:** Linux
-- **License:** MIT
+- **License:** MITNC-1.0 (MIT + NO CLAUDE, source-available)
 
 ---
 
 ## Installation
 
-CompleteBin is installed from this repository into a conda environment built
-from `completebin-conda-env.yml`. The file pins every dependency to the version
-this release was tested with. Conda installs Python 3.9, the scientific Python
-packages and the bioinformatics programs from conda-forge and bioconda; pip
-installs PyTorch and the graph libraries, which have no conda build for
-Python 3.9.
+### Option A: install from conda (recommended)
 
-### 1. Create the environment
+CompleteBin 1.2.3.8 is published on **anaconda.org as `csbhzou/completebin`**, so
+a single `conda create` brings the code, the runtime stack, the bioinformatics
+programs and the step-4 reassembly tools (SPAdes and samtools).
+
+```bash
+conda create -n completebin \
+  -c csbhzou -c conda-forge -c bioconda \
+  "completebin=1.2.3.8=py_0"
+
+conda activate completebin      # required: the launcher resolves "python" from PATH
+completebin --version           # CompleteBin v1.2.3.8
+```
+
+To add it to an environment you already use:
+
+```bash
+conda install -c csbhzou -c conda-forge -c bioconda "completebin=1.2.3.8=py_0"
+```
+
+`"completebin=1.2.3.8=py_0"` pins both the version and the build; `py_0` is the
+first build of 1.2.3.8 and includes the 1.2.3.7 build `py_2` SCG tie-rule and
+deduplication fixes and `seed_dataloader_workers=True`. The package requires
+`python >=3.9,<3.10`; the three channels above are enough (`defaults` is not
+needed):
+
+| Channel | Provides |
+|---|---|
+| `csbhzou` | `completebin` itself |
+| `conda-forge` | python 3.9, numpy, pandas, scipy, scikit-learn, pysam, hnswlib, tqdm, setuptools, perl and their dependencies |
+| `bioconda` | prodigal, hmmer, FragGeneScan, galah, skani, spades and samtools |
+
+Six pip-side packages have no Python 3.9 conda build (or are installed on the
+pip side), so run the companion command once:
+
+```bash
+completebin-pip-deps
+```
+
+| Package | Version | Why not conda |
+|---|---:|---|
+| `torch` | `2.8.0` | conda-forge builds PyTorch >= 2.8 only for Python >= 3.10 |
+| `python-igraph` | `1.0.0` | no cp39 conda build |
+| `leidenalg` | `0.12.0` | no cp39 conda build |
+| `psutil` | `7.2.2` | no cp39 conda build |
+| `faiss-cpu` | `1.8.0` | no cp39 conda build |
+| `packaging` | `24.2` | imported by faiss-cpu 1.8.0 without declaring it |
+
+For a specific PyTorch build, forward pip arguments:
+
+```bash
+completebin-pip-deps --index-url https://download.pytorch.org/whl/cu128   # CUDA 12.8
+completebin-pip-deps --index-url https://download.pytorch.org/whl/cpu     # CPU only
+```
+
+`completebin --help`, `--version` and `--dry-run` work even before this step;
+the dependency check runs when binning starts and prints the missing packages
+and the command to install them (`conda install ...` or
+`completebin-pip-deps`).
+
+### Option B: install from a clone
+
+The repository also contains `completebin-conda-env.yml`, which pins every
+dependency to the version this release was tested with. Conda installs Python
+3.9, the scientific Python packages and the bioinformatics programs from
+conda-forge and bioconda; pip installs PyTorch and the graph libraries (and
+packaging), which have no conda build for Python 3.9.
+
+**Create the environment**
 
 ```bash
 git clone https://github.com/ericcombiolab/CompleteBin-dev.git
@@ -41,10 +103,10 @@ is not needed.
 
 | Installed by | Packages |
 |---|---|
-| conda | python 3.9, numpy, pandas, scipy, scikit-learn, pysam, hnswlib, tqdm; prodigal, hmmer, FragGeneScan, galah, skani; spades and samtools for the optional bin reassembly |
+| conda | python 3.9, numpy, pandas, scipy, scikit-learn, pysam, hnswlib, tqdm, setuptools, perl; prodigal, hmmer, FragGeneScan, galah, skani; spades and samtools for the optional bin reassembly |
 | pip | torch, python-igraph, leidenalg, psutil and faiss-cpu, which have no conda build for Python 3.9 at these versions, and packaging, which faiss-cpu needs |
 
-### 2. Install CompleteBin
+**Install CompleteBin**
 
 ```bash
 pip install --no-deps .        # in the clone, with the environment active
@@ -269,7 +331,7 @@ interchangeable.
 | `--leiden-mode` | `fast` | `fast` uses adaptive early stopping; `accurate` converges fully. |
 | `--leiden-seed` | `42` | Random seed for the Leiden optimiser. Independent of the training seed, which is fixed at 2048. |
 | `--ensemble-clustering` | `true` | `true` (default) runs the original chain: round-1 grid, round-2 SCG re-clustering, Galah consensus, contig deduplication, round-3 k-means. `false` switches to the improved single-partition scheme (one partition chosen from the round-1 grid, coarse + fine filtering, k-means on the discarded contigs). |
-| `--reuse`, `--reuse-contig` | `false` | Ensemble scheme only. `false` (default) runs contig-level deduplication (`contig_level_dedup`), so every contig is in at most one bin; when copies tie on the SCG score, the smaller bin keeps the shared contigs. `true` restores the 1.2.3.6 behaviour (`post_galah_dedup`): after Galah only redundant low-completeness (<90%) containment duplicates are removed, so one contig can stay in several output bins, including near-identical copies of a high-quality genome. Change it only with a fresh `--temp-dir`, because cached clustering results are tied to the setting. |
+| `--reuse`, `--reuse-contig` | `false` | Ensemble scheme only. `false` (default) runs contig-level deduplication (`contig_level_dedup`), so every contig is in at most one bin; ties follow the shared SCG tie rule (`score -> -cont_eff -> comp -> -size -> N50 -> filename`). `true` runs `post_galah_dedup`, which considers all bins (`completeness <= 100%`, length >= 0 bp), merges bins with skani mutual containment >= 97.8%, keeps the best by the shared tie rule and rewrites `MetaInfo.tsv`; one contig can stay in several output bins. Change it only with a fresh `--temp-dir`, because cached clustering results are tied to the setting. |
 | `--multik-tokens` | `10` | Token layout of the contrastive model: `9` is the original 9-token layout; `10` (default) uses three whole-contig tokens (k=4/3/5), six segment tokens (k=4 and k=3 per segment) and the taxon token; `14` additionally adds three segment k=5 tokens and one pure-coverage token. |
 | `--cpu-dataloader-workers` | `16` | DataLoader worker processes for CPU training. `0` keeps the previous behaviour of loading batches in the main process. |
 | `--step-num` | all stages | Run only stage `1`, `2`, `3`, or `4` (bin reassembly, see [docs/reassembly.md](docs/reassembly.md)). |
@@ -369,7 +431,11 @@ lists what step 4 needs.
 The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 1.2.3.8 adds optional bin reassembly (step 4), checks the `--reuse` setting
 before cached clustering results are reused, fixes the dependency files, and
-is installed from this repository with `completebin-conda-env.yml`.
+is published on anaconda.org (`completebin=1.2.3.8=py_0`) as well as
+installable from a clone with `completebin-conda-env.yml`. It also ports the
+1.2.3.7 build `py_2` SCG tie-rule, deterministic Galah input order and
+`post_galah_dedup` fixes, and keeps `seed_dataloader_workers=True` to match
+`py_2` training randomness; see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 ## Citation
@@ -401,4 +467,10 @@ version is published.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT + NO CLAUDE License (MITNC-1.0, SPDX `LicenseRef-MITNC-1.0`): MIT-style
+permissions for everyone except Anthropic, PBC, its affiliates, and systems
+acting for them; all rights are reserved against those excluded parties. This
+is a source-available custom license, not an OSI-approved open-source license.
+See `LICENSE`; the license text follows
+[the-shop/mitnc](https://github.com/the-shop/mitnc) with the copyright line
+changed to this project.

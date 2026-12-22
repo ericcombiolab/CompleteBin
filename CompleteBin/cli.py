@@ -177,11 +177,13 @@ def build_parser() -> argparse.ArgumentParser:
              "alias.\n"
              "  false (DEFAULT): contig-level deduplication -- the best SCG-scored bin keeps "
              "its contigs and they are removed from every other bin, so each contig ends "
-             "up in at most one bin. When copies tie on the SCG score, the smaller bin "
-             "keeps the shared contigs.\n"
-             "  true: the CompleteBin 1.2.3.6 behaviour. After the Galah consensus only "
-             "redundant low-completeness (<90%%) bins are removed, so a contig can stay in "
-             "several bins, including near-identical high-quality copies of one genome.\n"
+             "up in at most one bin. Ties follow the shared SCG rule: score, effective "
+             "contamination (cont < 1%% treated as 0), completeness, total length, N50, "
+             "filename.\n"
+             "  true: post_galah_dedup over all bins (completeness <= 100%%, length >= 0 bp). "
+             "Bins with skani mutual containment >= 97.8%% are merged, the best bin per "
+             "cluster is kept by the same tie rule, and MetaInfo.tsv is rewritten; a "
+             "contig can stay in several bins.\n"
              "Cached clustering results in the temporary directory are tied to this "
              "setting; change it only with a fresh --temp-dir. (default: false)",
     )
