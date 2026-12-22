@@ -96,8 +96,8 @@ packaging), which have no conda build for Python 3.9.
 **Create the environment**
 
 ```bash
-git clone https://github.com/ericcombiolab/CompleteBin-dev.git
-cd CompleteBin-dev
+git clone https://github.com/ericcombiolab/CompleteBin.git
+cd CompleteBin
 conda env create -f completebin-conda-env.yml   # creates the environment "completebin"
 conda activate completebin
 ```
