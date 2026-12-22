@@ -29,8 +29,8 @@ Python 3.9.
 ### 1. Create the environment
 
 ```bash
-git clone https://github.com/ericcombiolab/CompleteBin.git
-cd CompleteBin
+git clone https://github.com/ericcombiolab/CompleteBin-dev.git
+cd CompleteBin-dev
 conda env create -f completebin-conda-env.yml   # creates the environment "completebin"
 conda activate completebin
 ```
