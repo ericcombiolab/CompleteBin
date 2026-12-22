@@ -7,6 +7,10 @@ described in the [README](README.md).
 
 Changes relative to 1.2.3.7 (public commit d53eaf0). Binning results are
 unchanged: the clustering and deduplication code is the same as in 1.2.3.7.
+On CAMI2 marine sample 1 (MEGAHIT), step 3 run from scratch gave the same 69
+bins with the same quality values in both versions. Only the bin numbers
+differed; they vary between any two runs, because Galah writes its clusters in
+a different order each time when it uses several threads.
 Bin reassembly is new and off by default.
 
 - **Optional bin reassembly (step 4).** `--step-num 4`, or `--reassemble true`
