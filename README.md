@@ -13,7 +13,7 @@ microbial dark matter through improved short contig binning*
 - **Version:** 1.2.3.8
 - **Python:** 3.9
 - **Platform:** Linux
-- **License:** None
+- **License:** MITNC-1.0
 
 ---
 
@@ -472,4 +472,4 @@ version is published.
 
 ## License
 
-
+MIT + NO CLAUDE License (MITNC-1.0). See `LICENSE`.
