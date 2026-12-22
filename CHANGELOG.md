@@ -9,8 +9,10 @@ Changes relative to 1.2.3.7 (public commit d53eaf0). This tree also ports the
 1.2.3.7 build `py_2` clustering/deduplication fixes (see below); compared with
 the earlier 1.2.3.8 development snapshot, those changes alter tie-breaking and
 Galah input order, so binning results are expected to follow the `py_2` rule
-instead of the old path-based tie-break. The non-deduplication 1.2.3.8 changes
-(optional bin reassembly, cached-setting checks, dependency fixes) are
+instead of the old path-based tie-break. On CAMI2 marine sample 1 (MEGAHIT),
+step 3 run from scratch gave the same 69 bins with the same quality values as
+1.2.3.7 `py_2`; only the bin numbers differed. The non-deduplication 1.2.3.8
+changes (optional bin reassembly, cached-setting checks, dependency fixes) are
 unchanged. Bin reassembly is new and off by default.
 
 - **Ported from 1.2.3.7 build `py_2`.**
